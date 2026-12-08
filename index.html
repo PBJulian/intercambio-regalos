@@ -56,6 +56,8 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 .chip small{display:block;font-weight:600;font-size:13px;color:var(--mute)}
 .chip:disabled{cursor:default;opacity:.55}
 .chip.mine{border-color:var(--gold)}
+.chip.fixed:disabled{opacity:1;border:2px dashed var(--gold2)}
+.chip.fixed small{color:var(--red);font-weight:800}
 .btn{background:var(--red);color:#fff;font-weight:800;font-size:18px;padding:12px 26px;box-shadow:0 4px 0 var(--red2)}
 .btn:active{transform:translateY(2px);box-shadow:0 2px 0 var(--red2)}
 .btn:disabled{opacity:.6;cursor:default}
@@ -222,6 +224,8 @@ const ADMIN_HASH='70b9e92adcf6c189493bdd21d3d2c674db658a2c35861ab80ec7a04c14524c
 const FIJOS={'Selene':'Jair'};
 const fixedTo=(cur,g)=>{const t=FIJOS[g];return t&&cur.people.includes(g)&&cur.people.includes(t)?t:null};
 const isFixed=p=>p in FIJOS||Object.values(FIJOS).includes(p);
+/* Assignments with the fixed ones filled in: they count as already drawn for everyone. */
+const withFixed=cur=>{const v={...cur.asg};for(const g of Object.keys(FIJOS)){const t=fixedTo(cur,g);if(t&&!Object.entries(v).some(([k,a])=>k!==g&&a&&a.to===t))v[g]={to:t,fixed:true}}return v};
 const EMO=['🦌','⛄','🎄','⭐','🍪','🧦','🔔','🐧','🎅','❄️','🍫','🕯️'];
 const CUTE=['Escoge algo con mucho cariño 💝','Que tu regalo le saque una sonrisa 😊','¡A envolverlo bien bonito! 🎀','Un detalle pensado vale oro ✨','¡A buscar el regalo perfecto! 🎅','Lo que importa es el cariño 🤍'];
 const FAMILIA=['Juls','Cristyan','Azul','Allis','Diego','Jair','Selene','José'];
@@ -239,7 +243,7 @@ const fmt=t=>t?new Date(t).toLocaleString('es-MX',{day:'numeric',month:'short',h
 
 function render(){
   if(!state)return;
-  const {people,asg}=state, done=people.filter(p=>asg[p]).length;
+  const {people}=state, asg=withFixed(state), done=people.filter(p=>asg[p]).length;
   $('#progTxt').textContent=people.length?`${done} de ${people.length} ya sacaron`:'Aún no hay integrantes';
   $('#progBar').style.width=people.length?(done/people.length*100)+'%':'0';
   const taken=new Set(Object.values(asg).map(a=>a&&a.to));
@@ -248,6 +252,7 @@ function render(){
   $('#hat').innerHTML=Array.from({length:left},(_,i)=>`<i style="--r:${((i*37)%21)-10}deg"></i>`).join('');
   $('#chips').innerHTML=people.map((p,i)=>{
     const a=asg[p];const mine=a&&a.by===me;
+    if(a&&a.fixed)return `<button class="chip fixed" data-p="${esc(p)}" disabled><span class="av" aria-hidden="true">${EMO[i%EMO.length]}</span><span>${esc(p)}<small>Le regala a ${esc(a.to)} 🎁</small></span></button>`;
     const sub=!a?'Toca para sacar':mine?'Ver mi resultado':'Ya sacó su papelito';
     return `<button class="chip${mine?' mine':''}" data-p="${esc(p)}" ${a&&!mine&&!owner?'disabled':''}><span class="av" aria-hidden="true">${EMO[i%EMO.length]}</span><span>${esc(p)}<small>${sub}</small></span></button>`}).join('')
     ||'<p class="mute">Todavía no hay nombres en la lista.</p>';
@@ -257,7 +262,7 @@ function render(){
 function renderAdmin(){
   $('#admin').hidden=!owner;$('#adminOpen').hidden=owner;
   if(!owner||!state)return;
-  const {people,asg}=state, taken=new Set(Object.values(asg).map(a=>a&&a.to));
+  const {people}=state, asg=withFixed(state), taken=new Set(Object.values(asg).map(a=>a&&a.to));
   $('#seedBox').hidden=!(loaded&&people.length===0);
   const rows=people.map(p=>{
     const a=asg[p];
@@ -288,14 +293,13 @@ const okPick=(givers,pool,g,c)=>{const G=givers.filter(x=>x!==g),R=pool.filter(x
 function drawFor(giver){
   return cur=>{
     if(!cur.people.includes(giver))throw {code:'gone'};
+    const ft=fixedTo(cur,giver);if(ft)throw {code:'fixed',name:giver,to:ft};
     const ex=cur.asg[giver];
     if(ex){ if(owner||ex.by===me)return {result:{to:ex.to,old:true,n:ex.n,forced:ex.forced,swapped:ex.swapped,fixed:ex.fixed}}; throw {code:'taken'} }
     if(!owner){const other=Object.keys(cur.asg).find(p=>cur.asg[p].by===me);if(other)throw {code:'twice',name:other}}
     const asg={...cur.asg},now=Date.now();
-    const ft=fixedTo(cur,giver);
-    if(ft&&!Object.values(cur.asg).some(a=>a.to===ft)){asg[giver]={to:ft,by:me,at:now,fixed:true};return {next:{people:cur.people,asg},result:{to:ft,fixed:true}}}
-    /* Fixed pairs not drawn yet count as already taken, so nobody else can get their name. */
-    const virt={...cur.asg};for(const g of Object.keys(FIJOS)){const t=fixedTo(cur,g);if(t&&!virt[g]&&!Object.values(virt).some(a=>a.to===t))virt[g]={to:t}}
+    /* Fixed pairs count as already taken, so nobody else can get their name. */
+    const virt=withFixed(cur);
     const taken=new Set(Object.values(virt).map(a=>a.to));
     const givers=cur.people.filter(p=>!virt[p]),pool=cur.people.filter(p=>!taken.has(p));
     const c=pool.filter(x=>x!==giver&&okPick(givers,pool,giver,x));
@@ -333,6 +337,7 @@ function errText(e){
   const c=e&&e.code;
   if(c==='taken')return 'Ese nombre ya sacó su papelito. Si eres tú y no lo ves, pídele ayuda a Juls.';
   if(c==='twice')return `Desde este celular ya se sacó el papelito de ${e.name}. Si te equivocaste de nombre, avísale a Juls.`;
+  if(c==='fixed')return `El papelito de ${e.name} ya está apartado: le regala a ${e.to}.`;
   if(c==='gone')return 'Ese nombre ya no está en la lista.';
   if(c==='stuck')return 'No se pudo sortear. Pídele ayuda a Juls.';
   if(c==='permission-denied')return 'La base de datos no dejó guardar. Avísale a Juls.';
