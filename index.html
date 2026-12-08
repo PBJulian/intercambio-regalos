@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Intercambio de regalos</title>
+<meta name="description" content="Sorteo del intercambio de regalos de la familia.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: warm, playful family party, short friendly Spanish.
+   IDEA: a wrapped present on a sheet of wrapping paper; you open it and a gift tag names your person.
+   PICTURE: a big SVG gift box whose lid pops off, a tag rises with the name, confetti falls.
+   COLOUR and TYPE: cranberry wrapping paper field, white card, red box, gold ribbon; Baloo 2 + Nunito.
+   LAYOUT: one centred card on full-bleed paper; name chips, then the box; owner panel below. */
+:root{color-scheme:light dark;
+--paper:light-dark(#8c1026,#2a0710);--dot:light-dark(#a3182f,#3a0b17);
+--card:light-dark(#ffffff,#1c1114);--ink:light-dark(#2a1216,#f7e9eb);--mute:light-dark(#7a5a5f,#c9a9ae);
+--red:#d7263d;--red2:#a3122a;--gold:#f4b400;--gold2:#c98d00;--line:light-dark(#f0dfe2,#3a2328);--chip:light-dark(#fbf1f2,#2a1a1e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip;
+background:var(--paper) radial-gradient(circle at 12px 12px,var(--dot) 5px,transparent 6px) 0 0/40px 40px}
+h1,h2,.big{font-family:"Baloo 2",Nunito,sans-serif;line-height:1.05;text-wrap:balance;margin:0}
+.top{padding:clamp(28px,5vw,56px) max(5vw,16px) 20px;text-align:center;color:#fff}
+.top h1{font-size:clamp(34px,6vw,52px);font-weight:800}
+.top p{margin:6px 0 0;opacity:.9}
+.prog{display:inline-flex;gap:10px;align-items:center;margin-top:14px;background:rgba(0,0,0,.22);border-radius:99px;padding:6px 14px;font-weight:800}
+.bar{width:120px;height:8px;border-radius:9px;background:rgba(255,255,255,.25);overflow:hidden}.bar i{display:block;height:100%;background:var(--gold);transition:width .6s}
+main{padding:0 max(4vw,12px) 48px}
+.card{max-width:720px;margin:0 auto 22px;background:var(--card);border-radius:22px;padding:clamp(20px,4vw,36px);box-shadow:0 18px 40px rgba(0,0,0,.28)}
+.card h2{font-size:32px;font-weight:800;margin-bottom:6px}
+.mute{color:var(--mute)}.small{font-size:14px}
+.chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:18px}
+button{font:inherit;cursor:pointer;border:0;border-radius:14px;min-height:44px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.chip{background:var(--chip);color:var(--ink);padding:12px 14px;text-align:start;font-weight:800;font-size:18px;border:2px solid transparent;transition:transform .15s,border-color .15s}
+.chip:hover:not(:disabled){transform:translateY(-2px);border-color:var(--red)}
+.chip small{display:block;font-weight:600;font-size:13px;color:var(--mute)}
+.chip:disabled{cursor:default;opacity:.55}
+.chip.mine{border-color:var(--gold)}
+.btn{background:var(--red);color:#fff;font-weight:800;font-size:18px;padding:12px 26px;box-shadow:0 4px 0 var(--red2)}
+.btn:active{transform:translateY(2px);box-shadow:0 2px 0 var(--red2)}
+.btn:disabled{opacity:.6;cursor:default}
+.link{background:none;color:var(--mute);text-decoration:underline;padding:8px 10px;font-size:15px}
+.stage{position:relative;display:grid;justify-items:center;text-align:center;gap:14px;padding-top:10px}
+.boxwrap{position:relative;width:min(280px,80vw);aspect-ratio:240/220;margin-top:60px}
+.boxwrap svg{width:100%;height:100%;overflow:visible}
+#lid{transform-origin:120px 90px;transition:transform .7s cubic-bezier(.3,1.6,.5,1),opacity .7s}
+.opened #lid{transform:translate(70px,-90px) rotate(28deg);opacity:0}
+.shake svg{animation:shake .45s infinite}
+@keyframes shake{0%,100%{transform:rotate(0)}25%{transform:rotate(-5deg) translateY(-3px)}75%{transform:rotate(5deg) translateY(-3px)}}
+.tag{position:absolute;left:50%;top:38%;width:min(250px,76vw);background:#fffaf0;color:#2a1216;border-radius:14px;padding:14px 16px 16px;box-shadow:0 10px 24px rgba(0,0,0,.25);
+transform:translate(-50%,30px) scale(.4);opacity:0;transition:transform .8s cubic-bezier(.2,1.5,.4,1) .25s,opacity .4s .25s;border:2px dashed var(--gold2)}
+.opened .tag{transform:translate(-50%,-125%) scale(1);opacity:1}
+.tag .lbl{font-size:13px;font-weight:800;color:#a3122a}
+.tag .big{font-size:clamp(32px,8vw,44px);font-weight:800;color:#a3122a;overflow-wrap:anywhere}
+.secret{font-weight:800}
+.msg{min-height:24px;font-weight:700;color:var(--red)}
+.hat{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:6px}
+.hat i{width:18px;height:24px;border-radius:3px;background:var(--gold);box-shadow:0 2px 0 var(--gold2);transform:rotate(var(--r))}
+[hidden]{display:none!important}
+.admin h2{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.admin h2 span{font:700 14px Nunito,sans-serif;color:var(--mute)}
+table{width:100%;border-collapse:collapse;margin-top:14px}
+th,td{text-align:start;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:14px;color:var(--mute)}
+td.when{white-space:nowrap;font-size:14px;color:var(--mute)}
+.blur .rcv{filter:blur(7px);user-select:none}
+.flag{display:block;font-size:13px;color:var(--red);font-weight:700}
+.tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:16px}
+.tools input{flex:1 1 180px;font:inherit;font-size:16px;padding:10px 12px;border-radius:12px;border:2px solid var(--line);background:var(--chip);color:var(--ink);min-height:44px}
+.ghost{background:var(--chip);color:var(--ink);padding:8px 14px;font-weight:700}
+.danger{background:none;color:var(--red);font-weight:800;padding:8px 12px}
+#confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:9}
+#confetti b{position:absolute;top:-20px;width:9px;height:14px;border-radius:2px;animation:fall linear forwards}
+@keyframes fall{to{transform:translate(var(--dx),110vh) rotate(var(--rot))}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mute);font-size:13px}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="top">
+  <h1>Intercambio de regalos</h1>
+  <p>Saca tu papelito desde donde estés. Cada nombre sale del sombrero una sola vez.</p>
+  <div class="prog"><span id="progTxt">Cargando…</span><span class="bar"><i id="progBar" style="width:0"></i></span></div>
+</header>
+<main>
+  <section class="card" id="main" data-step="who">
+    <div id="stepWho">
+      <h2>¿Quién eres?</h2>
+      <p class="mute">Toca tu nombre. Si ya sacaste, puedes volver a ver a quién te tocó desde el mismo celular o compu.</p>
+      <div class="chips" id="chips"></div>
+      <p class="msg" id="whoMsg" role="status"></p>
+    </div>
+    <div id="stepDraw" hidden>
+      <div class="stage" id="stage">
+        <h2 id="hello">Hola</h2>
+        <p class="mute" id="drawHint">Cuando estés listo, abre el regalo para saber a quién le vas a regalar.</p>
+        <div class="boxwrap" id="boxwrap">
+          <svg viewBox="0 0 240 220" aria-hidden="true">
+            <defs>
+              <linearGradient id="gb" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#e83a50"/><stop offset="1" stop-color="#a3122a"/></linearGradient>
+              <linearGradient id="gl" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#f24b60"/><stop offset="1" stop-color="#c41d35"/></linearGradient>
+              <linearGradient id="gg" x1="0" x2="1"><stop offset="0" stop-color="#ffd24a"/><stop offset=".5" stop-color="#f4b400"/><stop offset="1" stop-color="#c98d00"/></linearGradient>
+              <pattern id="pd" width="26" height="26" patternUnits="userSpaceOnUse"><circle cx="7" cy="7" r="3.2" fill="#fff" opacity=".28"/><circle cx="20" cy="20" r="3.2" fill="#fff" opacity=".28"/></pattern>
+            </defs>
+            <ellipse cx="120" cy="212" rx="96" ry="8" fill="#000" opacity=".18"/>
+            <rect x="32" y="92" width="176" height="118" rx="10" fill="url(#gb)"/>
+            <rect x="32" y="92" width="176" height="118" rx="10" fill="url(#pd)"/>
+            <rect x="32" y="92" width="176" height="14" fill="#000" opacity=".12"/>
+            <rect x="108" y="92" width="24" height="118" fill="url(#gg)"/>
+            <g id="lid">
+              <rect x="22" y="66" width="196" height="34" rx="8" fill="url(#gl)"/>
+              <rect x="22" y="66" width="196" height="34" rx="8" fill="url(#pd)"/>
+              <rect x="24" y="67" width="192" height="4" rx="2" fill="#fff" opacity=".35"/>
+              <rect x="106" y="66" width="28" height="34" fill="url(#gg)"/>
+              <ellipse cx="96" cy="52" rx="28" ry="15" transform="rotate(-25 96 52)" fill="#f4b400" stroke="#c98d00" stroke-width="3"/>
+              <ellipse cx="144" cy="52" rx="28" ry="15" transform="rotate(25 144 52)" fill="#f4b400" stroke="#c98d00" stroke-width="3"/>
+              <circle cx="120" cy="62" r="11" fill="#ffd24a" stroke="#c98d00" stroke-width="3"/>
+            </g>
+          </svg>
+          <div class="tag" aria-live="polite"><div class="lbl">Le regalas a</div><div class="big" id="tagName">…</div></div>
+        </div>
+        <button class="btn" id="openBtn">Abrir mi regalo</button>
+        <p class="secret" id="secret" hidden>Es secreto: no se lo digas a nadie.</p>
+        <p class="msg" id="drawMsg" role="status"></p>
+        <button class="link" id="backBtn">No soy yo, regresar</button>
+      </div>
+    </div>
+    <div style="text-align:center;margin-top:14px">
+      <div class="small mute" id="hatTxt"></div>
+      <div class="hat" id="hat" aria-hidden="true"></div>
+    </div>
+  </section>
+
+  <section class="card admin" id="admin" hidden>
+    <h2>Panel de Juls <span>Solo lo ves tú</span></h2>
+    <p class="mute small">Aquí ves quién le regala a quién. Los nombres están borrosos para que no te enteres sin querer.</p>
+    <div class="tools"><button class="ghost" id="peek">Mostrar nombres</button></div>
+    <div id="adminBody" class="blur"></div>
+    <form class="tools" id="addForm">
+      <input id="addName" maxlength="40" placeholder="Nombre de un integrante nuevo" autocomplete="off" aria-label="Nombre de un integrante nuevo">
+      <button class="btn" type="submit">Agregar</button>
+    </form>
+    <div class="tools"><span id="resetBox"><button class="danger" id="resetAll" type="button">Reiniciar todo el sorteo</button></span></div>
+    <div class="tools" id="seedBox" hidden><button class="btn" id="seedBtn" type="button">Cargar los 8 nombres de la familia</button></div>
+    <p class="msg" id="adminMsg" role="status"></p>
+    <div class="tools"><button class="link" id="logout" type="button">Salir del panel en este dispositivo</button></div>
+  </section>
+  <div style="text-align:center">
+    <button class="link" id="adminOpen" type="button" style="color:#fff">Soy Juls</button>
+    <form class="card tools" id="loginForm" hidden style="max-width:420px">
+      <input id="pass" type="password" placeholder="Contraseña del panel" autocomplete="current-password" aria-label="Contraseña del panel">
+      <button class="btn" type="submit">Entrar</button>
+      <p class="msg" id="loginMsg" role="status" style="flex-basis:100%;margin:0"></p>
+    </form>
+  </div>
+</main>
+<div id="confetti"></div>
+
+<script type="module">
+import {firebaseConfig} from './config.js';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const rnd=n=>{const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%n};
+const ADMIN_HASH='70b9e92adcf6c189493bdd21d3d2c674db658a2c35861ab80ec7a04c14524cb5';
+const FAMILIA=['Juls','Cristyan','Azul','Allis','Diego','Jair','Selene','José'];
+const store={get:k=>{try{return localStorage.getItem(k)}catch(_){return null}},set:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(_){}}};
+
+/* This device's id: whoever draws on this phone can see their result again here. */
+let me=store.get('intercambio.yo');
+if(!me){me=Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join('');store.set('intercambio.yo',me)}
+let owner=store.get('intercambio.admin')==='1';
+let fs=null,db=null,ref=null,state=null,loaded=false,sel=null,busy=false,confirmRow=null;
+
+const norm=d=>({people:Array.isArray(d&&d.people)?d.people.filter(x=>typeof x==='string'):[],
+  asg:(d&&d.asg&&typeof d.asg==='object')?d.asg:{}});
+const fmt=t=>t?new Date(t).toLocaleString('es-MX',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
+
+function render(){
+  if(!state)return;
+  const {people,asg}=state, done=people.filter(p=>asg[p]).length;
+  $('#progTxt').textContent=people.length?`${done} de ${people.length} ya sacaron`:'Aún no hay integrantes';
+  $('#progBar').style.width=people.length?(done/people.length*100)+'%':'0';
+  const taken=new Set(Object.values(asg).map(a=>a&&a.to));
+  const left=people.filter(p=>!taken.has(p)).length;
+  $('#hatTxt').textContent=left?`Quedan ${left} papelitos en el sombrero`:'El sombrero está vacío';
+  $('#hat').innerHTML=Array.from({length:left},(_,i)=>`<i style="--r:${((i*37)%21)-10}deg"></i>`).join('');
+  $('#chips').innerHTML=people.map(p=>{
+    const a=asg[p];const mine=a&&a.by===me;
+    const sub=!a?'Toca para sacar':mine?'Ver mi resultado':'Ya sacó su papelito';
+    return `<button class="chip${mine?' mine':''}" data-p="${esc(p)}" ${a&&!mine&&!owner?'disabled':''}>${esc(p)}<small>${sub}</small></button>`}).join('')
+    ||'<p class="mute">Todavía no hay nombres en la lista.</p>';
+  renderAdmin();
+}
+
+function renderAdmin(){
+  $('#admin').hidden=!owner;$('#adminOpen').hidden=owner;
+  if(!owner||!state)return;
+  const {people,asg}=state, taken=new Set(Object.values(asg).map(a=>a&&a.to));
+  $('#seedBox').hidden=!(loaded&&people.length===0);
+  const rows=people.map(p=>{
+    const a=asg[p];
+    const act=a?(confirmRow===p?`<button class="danger" data-undo="${esc(p)}">Sí, rehacer</button><button class="ghost" data-cancel>No</button>`
+      :`<button class="ghost" data-ask="${esc(p)}">Rehacer</button>`)
+      :(!taken.has(p)?`<button class="danger" data-del="${esc(p)}" aria-label="Quitar a ${esc(p)}">Quitar</button>`:'');
+    const flag=a&&a.swapped?`<span class="flag">Se ajustó al entrar alguien nuevo (antes: ${esc(a.was||'')}). Avísale.</span>`:'';
+    return `<tr><td><b>${esc(p)}</b></td><td>${a?`<span class="rcv">${esc(a.to)}</span>${flag}`:'<span class="mute">Pendiente</span>'}</td><td class="when">${esc(fmt(a&&a.at))}</td><td>${act}</td></tr>`}).join('');
+  $('#adminBody').innerHTML=people.length?`<table class="stack"><thead><tr><th>Regala</th><th>Le toca</th><th>Cuándo</th><th>Acción</th></tr></thead><tbody>${rows}</tbody></table>`
+    :'<p class="mute">Agrega los nombres de la familia abajo.</p>';
+}
+
+/* A Firestore transaction: if two people draw at the same moment, one is retried
+   with the fresh state, so a name can never be handed out twice. */
+async function change(fn){
+  if(!db)throw {code:'offline'};
+  return fs.runTransaction(db,async tx=>{
+    const snap=await tx.get(ref);
+    const out=fn(norm(snap.exists()?snap.data():null));
+    if(out.next)tx.set(ref,out.next);
+    return out.result;
+  });
+}
+
+/* Never leave the last person with only their own name. */
+const okPick=(givers,pool,g,c)=>{const G=givers.filter(x=>x!==g),R=pool.filter(x=>x!==c);return !(G.length===1&&R.length===1&&G[0]===R[0])};
+function drawFor(giver){
+  return cur=>{
+    if(!cur.people.includes(giver))throw {code:'gone'};
+    const ex=cur.asg[giver];
+    if(ex){ if(owner||ex.by===me)return {result:{to:ex.to,old:true}}; throw {code:'taken'} }
+    if(!owner){const other=Object.keys(cur.asg).find(p=>cur.asg[p].by===me);if(other)throw {code:'twice',name:other}}
+    const taken=new Set(Object.values(cur.asg).map(a=>a.to));
+    const givers=cur.people.filter(p=>!cur.asg[p]),pool=cur.people.filter(p=>!taken.has(p));
+    const c=pool.filter(x=>x!==giver&&okPick(givers,pool,giver,x));
+    const asg={...cur.asg},now=Date.now();
+    if(c.length){const to=c[rnd(c.length)];asg[giver]={to,by:me,at:now};return {next:{people:cur.people,asg},result:{to}}}
+    const others=Object.keys(cur.asg).filter(p=>p!==giver&&cur.asg[p].to!==giver);
+    if(!others.length)throw {code:'stuck'};
+    const a=others[rnd(others.length)],prev=cur.asg[a].to;
+    asg[a]={...cur.asg[a],to:giver,swapped:true,was:prev};
+    asg[giver]={to:prev,by:me,at:now};
+    return {next:{people:cur.people,asg},result:{to:prev}};
+  };
+}
+
+function errText(e){
+  const c=e&&e.code;
+  if(c==='taken')return 'Ese nombre ya sacó su papelito. Si eres tú y no lo ves, pídele ayuda a Juls.';
+  if(c==='twice')return `Desde este celular ya se sacó el papelito de ${e.name}. Si te equivocaste de nombre, avísale a Juls.`;
+  if(c==='gone')return 'Ese nombre ya no está en la lista.';
+  if(c==='stuck')return 'No se pudo sortear. Pídele ayuda a Juls.';
+  if(c==='permission-denied')return 'La base de datos no dejó guardar. Avísale a Juls.';
+  return 'No se pudo conectar. Revisa tu internet e intenta otra vez.';
+}
+
+function goWho(){sel=null;$('#stepWho').hidden=false;$('#stepDraw').hidden=true;$('#whoMsg').textContent=''}
+function goDraw(p){
+  sel=p;$('#stepWho').hidden=true;$('#stepDraw').hidden=false;
+  $('#hello').textContent='Hola, '+p;$('#drawMsg').textContent='';$('#secret').hidden=true;
+  $('#boxwrap').classList.remove('opened','shake');$('#tagName').textContent='…';
+  const a=state&&state.asg[p];
+  $('#openBtn').hidden=false;$('#openBtn').disabled=false;
+  $('#openBtn').textContent=a?'Ver mi papelito otra vez':'Abrir mi regalo';
+  $('#drawHint').textContent=a?'Ya sacaste tu papelito. Ábrelo para recordar a quién le regalas.':'Cuando estés listo, abre el regalo para saber a quién le vas a regalar.';
+  $('#backBtn').hidden=false;$('#backBtn').textContent='No soy yo, regresar';
+  window.scrollTo({top:0,behavior:RM?'auto':'smooth'});
+}
+
+async function reveal(name){
+  const box=$('#boxwrap'),tag=$('#tagName');
+  box.classList.remove('shake');
+  if(RM){tag.textContent=name;box.classList.add('opened');return}
+  const pool=state.people.filter(p=>p!==sel);
+  box.classList.add('opened');
+  let d=50;
+  for(let t=0;t<2200;t+=d){tag.textContent=pool[rnd(pool.length)]||name;await sleep(d);d=Math.min(d*1.13,260)}
+  tag.textContent=name;confetti();
+}
+
+function confetti(){
+  if(RM)return;
+  const box=$('#confetti'),cols=['#f4b400','#ffffff','#d7263d','#ffd24a','#ff8fa3'];
+  box.innerHTML=Array.from({length:90},()=>`<b style="left:${rnd(100)}%;background:${cols[rnd(cols.length)]};--dx:${rnd(160)-80}px;--rot:${rnd(1080)}deg;animation-duration:${2+rnd(200)/100}s;animation-delay:${rnd(60)/100}s"></b>`).join('');
+  setTimeout(()=>{box.innerHTML=''},4800);
+}
+
+$('#chips').addEventListener('click',e=>{const b=e.target.closest('button[data-p]');if(b&&!b.disabled)goDraw(b.dataset.p)});
+$('#backBtn').addEventListener('click',goWho);
+$('#openBtn').addEventListener('click',async()=>{
+  if(busy||!sel)return;
+  busy=true;const btn=$('#openBtn');btn.disabled=true;$('#backBtn').hidden=true;
+  $('#drawMsg').textContent='';if(!RM)$('#boxwrap').classList.add('shake');
+  const t0=Date.now();
+  try{
+    const r=await change(drawFor(sel));
+    await sleep(Math.max(0,1200-(Date.now()-t0)));
+    btn.hidden=true;
+    await reveal(r.to);
+    $('#secret').hidden=false;$('#backBtn').hidden=false;$('#backBtn').textContent='Listo';
+  }catch(e){
+    $('#boxwrap').classList.remove('shake');$('#drawMsg').textContent=errText(e);btn.disabled=false;$('#backBtn').hidden=false;
+  }finally{busy=false}
+});
+
+/* Owner panel, opened with a password on this device. */
+$('#adminOpen').addEventListener('click',()=>{$('#loginForm').hidden=false;$('#pass').focus()});
+$('#loginForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode($('#pass').value.trim()));
+  const h=Array.from(new Uint8Array(buf),b=>b.toString(16).padStart(2,'0')).join('');
+  if(h!==ADMIN_HASH){$('#loginMsg').textContent='Esa no es la contraseña.';return}
+  owner=true;store.set('intercambio.admin','1');$('#pass').value='';$('#loginForm').hidden=true;render();
+  $('#admin').scrollIntoView({behavior:RM?'auto':'smooth'});
+});
+$('#logout').addEventListener('click',()=>{owner=false;store.set('intercambio.admin',null);render()});
+$('#peek').addEventListener('click',()=>{const b=$('#adminBody');b.classList.toggle('blur');$('#peek').textContent=b.classList.contains('blur')?'Mostrar nombres':'Ocultar nombres'});
+async function adminDo(fn,ok){
+  const m=$('#adminMsg');m.textContent='Guardando…';
+  try{await change(fn);m.textContent=ok||''}catch(e){m.textContent=e&&e.msg?e.msg:errText(e)}
+}
+$('#adminBody').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.ask){confirmRow=b.dataset.ask;renderAdmin();return}
+  if('cancel' in b.dataset){confirmRow=null;renderAdmin();return}
+  if(b.dataset.undo){const p=b.dataset.undo;confirmRow=null;
+    adminDo(cur=>{const asg={...cur.asg};delete asg[p];return {next:{people:cur.people,asg}}},`${p} puede volver a sacar su papelito.`)}
+  if(b.dataset.del){const p=b.dataset.del;
+    adminDo(cur=>{const used=cur.asg[p]||Object.values(cur.asg).some(a=>a.to===p);if(used)throw {msg:'Ya participa en el sorteo; primero rehaz su papelito.'};
+      return {next:{people:cur.people.filter(x=>x!==p),asg:cur.asg}}},`Se quitó a ${p}.`)}
+});
+$('#addForm').addEventListener('submit',e=>{
+  e.preventDefault();const n=$('#addName').value.trim().replace(/\s+/g,' ');if(!n)return;
+  adminDo(cur=>{if(cur.people.some(x=>x.toLowerCase()===n.toLowerCase()))throw {msg:'Ese nombre ya está en la lista.'};
+    return {next:{people:[...cur.people,n],asg:cur.asg}}},`Se agregó a ${n}.`).then(()=>{$('#addName').value=''});
+});
+$('#seedBtn').addEventListener('click',()=>adminDo(cur=>{
+  const people=[...cur.people];for(const n of FAMILIA)if(!people.includes(n))people.push(n);
+  return {next:{people,asg:cur.asg}}},'Listo, ya está la familia completa.'));
+$('#resetBox').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const box=$('#resetBox');
+  if(b.id==='resetAll'){box.innerHTML='<span class="secret">¿Borrar todos los papelitos? </span><button class="danger" id="resetYes" type="button">Sí, reiniciar</button><button class="ghost" id="resetNo" type="button">No</button>';return}
+  box.innerHTML='<button class="danger" id="resetAll" type="button">Reiniciar todo el sorteo</button>';
+  if(b.id==='resetYes')adminDo(cur=>({next:{people:cur.people,asg:{}}}),'Sorteo reiniciado.');
+});
+
+renderAdmin();
+(async()=>{
+  if(!firebaseConfig||!firebaseConfig.apiKey){$('#progTxt').textContent='Falta configurar Firebase';return}
+  const timer=setTimeout(()=>{if(!loaded)$('#progTxt').textContent='No se pudo cargar todavía…'},10000);
+  try{
+    const V='https://www.gstatic.com/firebasejs/10.14.1/';
+    const [{initializeApp},f]=await Promise.all([import(V+'firebase-app.js'),import(V+'firebase-firestore.js')]);
+    fs=f;db=f.getFirestore(initializeApp(firebaseConfig));ref=f.doc(db,'intercambio','estado');
+    f.onSnapshot(ref,s=>{loaded=true;clearTimeout(timer);state=norm(s.exists()?s.data():null);render()},
+      ()=>{clearTimeout(timer);$('#progTxt').textContent='No se pudo conectar; recarga la página'});
+  }catch(_){clearTimeout(timer);$('#progTxt').textContent='No se pudo cargar; recarga la página'}
+})();
+</script>
+</body>
+</html>
