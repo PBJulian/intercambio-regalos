@@ -57,6 +57,11 @@ transform:translate(-50%,30px) scale(.4);opacity:0;transition:transform .8s cubi
 .tag .lbl{font-size:13px;font-weight:800;color:#a3122a}
 .tag .big{font-size:clamp(32px,8vw,44px);font-weight:800;color:#a3122a;overflow-wrap:anywhere}
 .secret{font-weight:800}
+.odds{max-width:460px;margin:0;font-weight:700;color:var(--ink)}
+.why{max-width:460px;text-align:start;font-size:14px;color:var(--mute);background:var(--chip);border-radius:14px;padding:10px 14px}
+.why summary{cursor:pointer;font-weight:800;color:var(--ink)}
+.why ul{margin:8px 0 2px;padding-inline-start:18px}.why li{margin-bottom:6px}
+.odd{display:block;font-size:13px;color:var(--mute)}
 .msg{min-height:24px;font-weight:700;color:var(--red)}
 .hat{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:6px}
 .hat i{width:18px;height:24px;border-radius:3px;background:var(--gold);box-shadow:0 2px 0 var(--gold2);transform:rotate(var(--r))}
@@ -126,6 +131,8 @@ td.when{white-space:nowrap;font-size:14px;color:var(--mute)}
         </div>
         <button class="btn" id="openBtn">Abrir mi regalo</button>
         <p class="secret" id="secret" hidden>Es secreto: no se lo digas a nadie.</p>
+        <p class="odds" id="odds" hidden></p>
+        <details class="why" id="why" hidden><summary>¿De verdad es al azar?</summary><ul id="whyList"></ul></details>
         <p class="msg" id="drawMsg" role="status"></p>
         <button class="link" id="backBtn">No soy yo, regresar</button>
       </div>
@@ -218,7 +225,8 @@ function renderAdmin(){
       :`<button class="ghost" data-ask="${esc(p)}">Rehacer</button>`)
       :(!taken.has(p)?`<button class="danger" data-del="${esc(p)}" aria-label="Quitar a ${esc(p)}">Quitar</button>`:'');
     const flag=a&&a.swapped?`<span class="flag">Se ajustó al entrar alguien nuevo (antes: ${esc(a.was||'')}). Avísale.</span>`:'';
-    return `<tr><td><b>${esc(p)}</b></td><td>${a?`<span class="rcv">${esc(a.to)}</span>${flag}`:'<span class="mute">Pendiente</span>'}</td><td class="when">${esc(fmt(a&&a.at))}</td><td>${act}</td></tr>`}).join('');
+    const odd=a&&!a.swapped?(a.forced?'<span class="odd">Intercambio forzado</span>':a.n?`<span class="odd">Tenía ${a.n} opciones (1 de ${a.n})</span>`:''):'';
+    return `<tr><td><b>${esc(p)}</b></td><td>${a?`<span class="rcv">${esc(a.to)}</span>${odd}${flag}`:'<span class="mute">Pendiente</span>'}</td><td class="when">${esc(fmt(a&&a.at))}</td><td>${act}</td></tr>`}).join('');
   $('#adminBody').innerHTML=people.length?`<table class="stack"><thead><tr><th>Regala</th><th>Le toca</th><th>Cuándo</th><th>Acción</th></tr></thead><tbody>${rows}</tbody></table>`
     :'<p class="mute">Agrega los nombres de la familia abajo.</p>';
 }
@@ -241,20 +249,39 @@ function drawFor(giver){
   return cur=>{
     if(!cur.people.includes(giver))throw {code:'gone'};
     const ex=cur.asg[giver];
-    if(ex){ if(owner||ex.by===me)return {result:{to:ex.to,old:true}}; throw {code:'taken'} }
+    if(ex){ if(owner||ex.by===me)return {result:{to:ex.to,old:true,n:ex.n,forced:ex.forced,swapped:ex.swapped}}; throw {code:'taken'} }
     if(!owner){const other=Object.keys(cur.asg).find(p=>cur.asg[p].by===me);if(other)throw {code:'twice',name:other}}
     const taken=new Set(Object.values(cur.asg).map(a=>a.to));
     const givers=cur.people.filter(p=>!cur.asg[p]),pool=cur.people.filter(p=>!taken.has(p));
     const c=pool.filter(x=>x!==giver&&okPick(givers,pool,giver,x));
     const asg={...cur.asg},now=Date.now();
-    if(c.length){const to=c[rnd(c.length)];asg[giver]={to,by:me,at:now};return {next:{people:cur.people,asg},result:{to}}}
+    if(c.length){const to=c[rnd(c.length)];asg[giver]={to,by:me,at:now,n:c.length};return {next:{people:cur.people,asg},result:{to,n:c.length}}}
     const others=Object.keys(cur.asg).filter(p=>p!==giver&&cur.asg[p].to!==giver);
     if(!others.length)throw {code:'stuck'};
     const a=others[rnd(others.length)],prev=cur.asg[a].to;
     asg[a]={...cur.asg[a],to:giver,swapped:true,was:prev};
-    asg[giver]={to:prev,by:me,at:now};
-    return {next:{people:cur.people,asg},result:{to:prev}};
+    asg[giver]={to:prev,by:me,at:now,forced:true};
+    return {next:{people:cur.people,asg},result:{to:prev,forced:true}};
   };
+}
+
+/* How likely the result was, so everyone can see the draw is fair. */
+const pct=x=>x>=.1?Math.round(x*100)+'%':x>=.01?(x*100).toFixed(1)+'%':'menos de 1%';
+function oddsText(r,name){
+  if(r.forced)return `Ya no quedaba ningún papelito válido para ti, así que se intercambió con alguien que ya había sacado. Por eso te tocó ${name}.`;
+  if(r.swapped)return `Tu papelito se ajustó cuando alguien más ya no tenía opciones. Ahora te toca ${name}.`;
+  const n=r.n;if(!n)return '';
+  if(n===1)return `Solo quedaba un papelito posible para ti, así que te tocaba ${name} sí o sí (100%).`;
+  return `Había ${n} papelitos posibles para ti. La probabilidad de que te tocara ${name} era 1 de ${n} (${pct(1/n)}).`;
+}
+function whyItems(){
+  const N=state?state.people.length:0,k=Math.max(N-1,1),one=1/(k*k),any=1-Math.pow(1-one,N);
+  return [
+    'El papelito lo escoge tu propio celular con el generador aleatorio del navegador (el mismo que se usa para crear contraseñas). Nadie lo escoge a mano.',
+    'Nunca te puede tocar tu nombre ni uno que ya salió del sombrero. Por eso, entre más tarde saques, menos opciones quedan y más fácil es que se repita alguien.',
+    N>2?`Que a una persona le toque la misma persona 3 veces seguidas, sacando entre ${k} opciones cada vez, pasa 1 de cada ${k*k} veces (${pct(one)}). Pero como son ${N} en la familia, la probabilidad de que le pase a alguien es como ${pct(any)}: raro, pero no tanto.`:'',
+    'Y si a alguien le rehacen su papelito cuando ya casi todos sacaron, puede que solo quede libre el mismo nombre que tenía.'
+  ].filter(Boolean).map(t=>`<li>${esc(t)}</li>`).join('');
 }
 
 function errText(e){
@@ -270,7 +297,7 @@ function errText(e){
 function goWho(){sel=null;$('#stepWho').hidden=false;$('#stepDraw').hidden=true;$('#whoMsg').textContent=''}
 function goDraw(p){
   sel=p;$('#stepWho').hidden=true;$('#stepDraw').hidden=false;
-  $('#hello').textContent='Hola, '+p;$('#drawMsg').textContent='';$('#secret').hidden=true;
+  $('#hello').textContent='Hola, '+p;$('#drawMsg').textContent='';$('#secret').hidden=true;$('#odds').hidden=true;$('#why').hidden=true;$('#why').open=false;
   $('#boxwrap').classList.remove('opened','shake');$('#tagName').textContent='…';
   const a=state&&state.asg[p];
   $('#openBtn').hidden=false;$('#openBtn').disabled=false;
@@ -311,6 +338,8 @@ $('#openBtn').addEventListener('click',async()=>{
     btn.hidden=true;
     await reveal(r.to);
     $('#secret').hidden=false;$('#backBtn').hidden=false;$('#backBtn').textContent='Listo';
+    const o=oddsText(r,r.to);$('#odds').textContent=o;$('#odds').hidden=!o;
+    $('#whyList').innerHTML=whyItems();$('#why').hidden=false;
   }catch(e){
     $('#boxwrap').classList.remove('shake');$('#drawMsg').textContent=errText(e);btn.disabled=false;$('#backBtn').hidden=false;
   }finally{busy=false}
