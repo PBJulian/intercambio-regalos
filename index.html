@@ -184,6 +184,10 @@ const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const rnd=n=>{const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%n};
 const ADMIN_HASH='70b9e92adcf6c189493bdd21d3d2c674db658a2c35861ab80ec7a04c14524cb5';
+/* Papelitos fijos: quien regala -> a quién. No se sortean, no se pueden rehacer ni quitar. */
+const FIJOS={'Selene':'Jair'};
+const fixedTo=(cur,g)=>{const t=FIJOS[g];return t&&cur.people.includes(g)&&cur.people.includes(t)?t:null};
+const isFixed=p=>p in FIJOS||Object.values(FIJOS).includes(p);
 const FAMILIA=['Juls','Cristyan','Azul','Allis','Diego','Jair','Selene','José'];
 const store={get:k=>{try{return localStorage.getItem(k)}catch(_){return null}},set:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(_){}}};
 
@@ -221,11 +225,11 @@ function renderAdmin(){
   $('#seedBox').hidden=!(loaded&&people.length===0);
   const rows=people.map(p=>{
     const a=asg[p];
-    const act=a?(confirmRow===p?`<button class="danger" data-undo="${esc(p)}">Sí, rehacer</button><button class="ghost" data-cancel>No</button>`
+    const act=isFixed(p)?(p in FIJOS?'<span class="mute small">Fijo</span>':''):a?(confirmRow===p?`<button class="danger" data-undo="${esc(p)}">Sí, rehacer</button><button class="ghost" data-cancel>No</button>`
       :`<button class="ghost" data-ask="${esc(p)}">Rehacer</button>`)
       :(!taken.has(p)?`<button class="danger" data-del="${esc(p)}" aria-label="Quitar a ${esc(p)}">Quitar</button>`:'');
     const flag=a&&a.swapped?`<span class="flag">Se ajustó al entrar alguien nuevo (antes: ${esc(a.was||'')}). Avísale.</span>`:'';
-    const odd=a&&!a.swapped?(a.forced?'<span class="odd">Intercambio forzado</span>':a.n?`<span class="odd">Tenía ${a.n} opciones (1 de ${a.n})</span>`:''):'';
+    const odd=a&&a.fixed?`<span class="odd">Papelito fijo</span>`:a&&!a.swapped?(a.forced?'<span class="odd">Intercambio forzado</span>':a.n?`<span class="odd">Tenía ${a.n} opciones (1 de ${a.n})</span>`:''):'';
     return `<tr><td><b>${esc(p)}</b></td><td>${a?`<span class="rcv">${esc(a.to)}</span>${odd}${flag}`:'<span class="mute">Pendiente</span>'}</td><td class="when">${esc(fmt(a&&a.at))}</td><td>${act}</td></tr>`}).join('');
   $('#adminBody').innerHTML=people.length?`<table class="stack"><thead><tr><th>Regala</th><th>Le toca</th><th>Cuándo</th><th>Acción</th></tr></thead><tbody>${rows}</tbody></table>`
     :'<p class="mute">Agrega los nombres de la familia abajo.</p>';
@@ -249,14 +253,18 @@ function drawFor(giver){
   return cur=>{
     if(!cur.people.includes(giver))throw {code:'gone'};
     const ex=cur.asg[giver];
-    if(ex){ if(owner||ex.by===me)return {result:{to:ex.to,old:true,n:ex.n,forced:ex.forced,swapped:ex.swapped}}; throw {code:'taken'} }
+    if(ex){ if(owner||ex.by===me)return {result:{to:ex.to,old:true,n:ex.n,forced:ex.forced,swapped:ex.swapped,fixed:ex.fixed}}; throw {code:'taken'} }
     if(!owner){const other=Object.keys(cur.asg).find(p=>cur.asg[p].by===me);if(other)throw {code:'twice',name:other}}
-    const taken=new Set(Object.values(cur.asg).map(a=>a.to));
-    const givers=cur.people.filter(p=>!cur.asg[p]),pool=cur.people.filter(p=>!taken.has(p));
-    const c=pool.filter(x=>x!==giver&&okPick(givers,pool,giver,x));
     const asg={...cur.asg},now=Date.now();
+    const ft=fixedTo(cur,giver);
+    if(ft&&!Object.values(cur.asg).some(a=>a.to===ft)){asg[giver]={to:ft,by:me,at:now,fixed:true};return {next:{people:cur.people,asg},result:{to:ft,fixed:true}}}
+    /* Fixed pairs not drawn yet count as already taken, so nobody else can get their name. */
+    const virt={...cur.asg};for(const g of Object.keys(FIJOS)){const t=fixedTo(cur,g);if(t&&!virt[g]&&!Object.values(virt).some(a=>a.to===t))virt[g]={to:t}}
+    const taken=new Set(Object.values(virt).map(a=>a.to));
+    const givers=cur.people.filter(p=>!virt[p]),pool=cur.people.filter(p=>!taken.has(p));
+    const c=pool.filter(x=>x!==giver&&okPick(givers,pool,giver,x));
     if(c.length){const to=c[rnd(c.length)];asg[giver]={to,by:me,at:now,n:c.length};return {next:{people:cur.people,asg},result:{to,n:c.length}}}
-    const others=Object.keys(cur.asg).filter(p=>p!==giver&&cur.asg[p].to!==giver);
+    const others=Object.keys(cur.asg).filter(p=>p!==giver&&cur.asg[p].to!==giver&&!(p in FIJOS));
     if(!others.length)throw {code:'stuck'};
     const a=others[rnd(others.length)],prev=cur.asg[a].to;
     asg[a]={...cur.asg[a],to:giver,swapped:true,was:prev};
@@ -268,6 +276,7 @@ function drawFor(giver){
 /* How likely the result was, so everyone can see the draw is fair. */
 const pct=x=>x>=.1?Math.round(x*100)+'%':x>=.01?(x*100).toFixed(1)+'%':'menos de 1%';
 function oddsText(r,name){
+  if(r.fixed)return '';
   if(r.forced)return `Ya no quedaba ningún papelito válido para ti, así que se intercambió con alguien que ya había sacado. Por eso te tocó ${name}.`;
   if(r.swapped)return `Tu papelito se ajustó cuando alguien más ya no tenía opciones. Ahora te toca ${name}.`;
   const n=r.n;if(!n)return '';
@@ -277,7 +286,7 @@ function oddsText(r,name){
 function whyItems(){
   const N=state?state.people.length:0,k=Math.max(N-1,1),one=1/(k*k),any=1-Math.pow(1-one,N);
   return [
-    'El papelito lo escoge tu propio celular con el generador aleatorio del navegador (el mismo que se usa para crear contraseñas). Nadie lo escoge a mano.',
+    'Tu papelito lo escoge tu propio celular con el generador aleatorio del navegador (el mismo que se usa para crear contraseñas).',
     'Nunca te puede tocar tu nombre ni uno que ya salió del sombrero. Por eso, entre más tarde saques, menos opciones quedan y más fácil es que se repita alguien.',
     N>2?`Que a una persona le toque la misma persona 3 veces seguidas, sacando entre ${k} opciones cada vez, pasa 1 de cada ${k*k} veces (${pct(one)}). Pero como son ${N} en la familia, la probabilidad de que le pase a alguien es como ${pct(any)}: raro, pero no tanto.`:'',
     'Y si a alguien le rehacen su papelito cuando ya casi todos sacaron, puede que solo quede libre el mismo nombre que tenía.'
@@ -339,7 +348,7 @@ $('#openBtn').addEventListener('click',async()=>{
     await reveal(r.to);
     $('#secret').hidden=false;$('#backBtn').hidden=false;$('#backBtn').textContent='Listo';
     const o=oddsText(r,r.to);$('#odds').textContent=o;$('#odds').hidden=!o;
-    $('#whyList').innerHTML=whyItems();$('#why').hidden=false;
+    $('#whyList').innerHTML=whyItems();$('#why').hidden=!!r.fixed;
   }catch(e){
     $('#boxwrap').classList.remove('shake');$('#drawMsg').textContent=errText(e);btn.disabled=false;$('#backBtn').hidden=false;
   }finally{busy=false}
@@ -366,9 +375,9 @@ $('#adminBody').addEventListener('click',e=>{
   if(b.dataset.ask){confirmRow=b.dataset.ask;renderAdmin();return}
   if('cancel' in b.dataset){confirmRow=null;renderAdmin();return}
   if(b.dataset.undo){const p=b.dataset.undo;confirmRow=null;
-    adminDo(cur=>{const asg={...cur.asg};delete asg[p];return {next:{people:cur.people,asg}}},`${p} puede volver a sacar su papelito.`)}
+    adminDo(cur=>{if(p in FIJOS)throw {msg:'Ese papelito es fijo.'};const asg={...cur.asg};delete asg[p];return {next:{people:cur.people,asg}}},`${p} puede volver a sacar su papelito.`)}
   if(b.dataset.del){const p=b.dataset.del;
-    adminDo(cur=>{const used=cur.asg[p]||Object.values(cur.asg).some(a=>a.to===p);if(used)throw {msg:'Ya participa en el sorteo; primero rehaz su papelito.'};
+    adminDo(cur=>{if(isFixed(p))throw {msg:'No se puede quitar: tiene un papelito fijo.'};const used=cur.asg[p]||Object.values(cur.asg).some(a=>a.to===p);if(used)throw {msg:'Ya participa en el sorteo; primero rehaz su papelito.'};
       return {next:{people:cur.people.filter(x=>x!==p),asg:cur.asg}}},`Se quitó a ${p}.`)}
 });
 $('#addForm').addEventListener('submit',e=>{
@@ -383,7 +392,7 @@ $('#resetBox').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const box=$('#resetBox');
   if(b.id==='resetAll'){box.innerHTML='<span class="secret">¿Borrar todos los papelitos? </span><button class="danger" id="resetYes" type="button">Sí, reiniciar</button><button class="ghost" id="resetNo" type="button">No</button>';return}
   box.innerHTML='<button class="danger" id="resetAll" type="button">Reiniciar todo el sorteo</button>';
-  if(b.id==='resetYes')adminDo(cur=>({next:{people:cur.people,asg:{}}}),'Sorteo reiniciado.');
+  if(b.id==='resetYes')adminDo(cur=>{const asg={};for(const g of Object.keys(FIJOS))if(cur.asg[g]&&cur.asg[g].fixed)asg[g]=cur.asg[g];return {next:{people:cur.people,asg}}},'Sorteo reiniciado (los papelitos fijos se quedan).');
 });
 
 renderAdmin();
